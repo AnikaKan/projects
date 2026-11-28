@@ -1,3 +1,5 @@
+import { DATA_SOURCES } from "@/lib/data-source";
+
 export const paymentStatuses = [
   "CREATED",
   "PROCESSING",
@@ -30,6 +32,7 @@ export type ProcessorResult = {
 };
 
 export type PaymentServiceResult = {
+  dataSource: typeof DATA_SOURCES.SIMULATED;
   orderId: string;
   orderStatus: PaymentStatus;
   attemptId?: string;

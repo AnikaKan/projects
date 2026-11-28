@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { calculateDashboardAnalytics, failureGuidance, type DashboardTransaction } from "@/lib/dashboard/analytics";
 import { seedDemoTransactions } from "@/lib/dashboard/demo-seed";
 import { isPaymentStatus } from "@/lib/payment/types";
+import { DATA_SOURCES } from "@/lib/data-source";
 
 async function dashboardPayload() {
   const orders = await db.order.findMany({
@@ -21,6 +22,7 @@ async function dashboardPayload() {
     const guidance = failureGuidance(order.status, attempt?.errorCode);
     const completion = attempt?.processorCompletedAt ?? (order.status === "FAILED" ? attempt?.updatedAt : null);
     return [{
+      dataSource: DATA_SOURCES.SIMULATED,
       id: order.id,
       orderNumber: order.orderNumber,
       status: order.status,
@@ -40,7 +42,12 @@ async function dashboardPayload() {
       events: order.events.map((event) => ({ id: event.id, type: event.type, message: event.message, createdAt: event.createdAt.toISOString() })),
     }];
   });
-  return { generatedAt: new Date().toISOString(), transactions, ...calculateDashboardAnalytics(transactions) };
+  return {
+    dataSource: DATA_SOURCES.SIMULATED,
+    generatedAt: new Date().toISOString(),
+    transactions,
+    ...calculateDashboardAnalytics(transactions),
+  };
 }
 
 export async function GET() {

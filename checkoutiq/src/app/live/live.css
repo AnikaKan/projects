@@ -1,0 +1,49 @@
+.live-shell { min-height: 100vh; }
+.live-hero { max-width: 1180px; margin: 0 auto; padding: 78px 28px 48px; display: grid; grid-template-columns: 1.25fr .75fr; gap: 76px; align-items: end; border-bottom: 2px solid var(--line); }
+.live-eyebrow { color: var(--green); font: 800 .78rem/1.1 Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.live-hero h1 { max-width: 760px; margin: 15px 0 0; font: 500 clamp(3.4rem, 7.6vw, 7rem)/.87 Georgia, "Times New Roman", serif; letter-spacing: -.065em; }
+.live-hero p { margin: 0 0 9px; color: var(--ink); font-size: clamp(1.08rem, 2vw, 1.3rem); line-height: 1.48; }
+
+.live-content { max-width: 1180px; margin: 0 auto; padding: 46px 28px 26px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, .7fr); gap: 28px; align-items: stretch; }
+.live-connection-card, .live-boundary-card { border: 2px solid var(--line); background: var(--paper-bright); }
+.live-connection-card { padding: clamp(26px, 4vw, 44px); box-shadow: 8px 8px 0 var(--purple); }
+.live-status-line { min-height: 48px; padding-bottom: 18px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; border-bottom: 1.5px solid var(--line); font-size: .9rem; }
+.live-status-line span:nth-child(2) { color: var(--muted); font-weight: 700; }
+.live-status-line strong { padding: 7px 10px; border: 1.5px solid var(--orange-deep); color: var(--orange-deep); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+.live-status-dot { width: 13px; height: 13px; border: 1.5px solid var(--line); border-radius: 50%; background: var(--orange); }
+.live-card-copy { padding: 32px 0 28px; }
+.live-card-copy h2, .live-boundary-card h2 { margin: 10px 0 0; font: 500 clamp(2rem, 4vw, 3.25rem)/1 Georgia, serif; letter-spacing: -.045em; }
+.live-card-copy p { max-width: 640px; margin: 18px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.55; }
+.live-connect-button { min-height: 58px; padding: 0 22px; border: 2px solid var(--line); border-radius: 0; background: var(--purple); color: white; box-shadow: 4px 4px 0 var(--ink); font-size: 1rem; font-weight: 800; }
+.live-connect-button:disabled { opacity: .72; }
+.live-connection-note { margin: 16px 0 0; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+
+.live-boundary-card { padding: 30px 28px; background: var(--green-soft); box-shadow: 8px 8px 0 var(--orange); }
+.live-boundary-icon { width: 48px; height: 48px; margin-bottom: 28px; display: grid; place-items: center; border: 2px solid var(--line); border-radius: 50%; background: var(--orange); transform: rotate(-5deg); }
+.live-boundary-icon svg { width: 24px; }
+.live-boundary-card h2 { font-size: 2rem; }
+.live-boundary-card ul { margin: 28px 0 0; padding: 0; list-style: none; border-top: 1.5px solid var(--line); }
+.live-boundary-card li { padding: 14px 0 14px 24px; position: relative; border-bottom: 1px solid rgba(50,26,73,.3); font-size: .95rem; font-weight: 750; }
+.live-boundary-card li::before { content: ""; position: absolute; left: 0; top: 19px; width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
+.live-boundary-card > p { margin: 24px 0 0; font-size: .88rem; line-height: 1.5; }
+.live-empty-metrics { max-width: 1124px; margin: 0 auto 78px; padding: 18px 20px; border: 2px dashed var(--line); background: var(--purple-soft); color: var(--ink); text-align: center; font-size: .95rem; font-weight: 750; }
+.live-footer { max-width: 1124px; margin: 0 auto; padding: 24px 0 40px; display: flex; justify-content: space-between; border-top: 2px solid var(--line); color: var(--muted); font-size: .83rem; text-transform: uppercase; letter-spacing: .04em; }
+
+@media (max-width: 900px) {
+  .live-hero { grid-template-columns: 1fr; gap: 24px; }
+  .live-hero p { max-width: 560px; }
+  .live-content { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 620px) {
+  .live-hero { padding: 48px 20px 30px; }
+  .live-hero h1 { font-size: clamp(3.2rem, 16vw, 4.8rem); }
+  .live-content { padding: 30px 14px 22px; }
+  .live-connection-card, .live-boundary-card { padding: 24px 19px; box-shadow: 5px 5px 0 var(--purple); }
+  .live-boundary-card { box-shadow: 5px 5px 0 var(--orange); }
+  .live-status-line { grid-template-columns: auto 1fr; }
+  .live-status-line strong { grid-column: 1 / -1; width: fit-content; }
+  .live-connect-button { width: 100%; }
+  .live-empty-metrics { margin: 0 14px 50px; }
+  .live-footer { margin: 0 18px; flex-direction: column; gap: 7px; }
+}

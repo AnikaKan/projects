@@ -5,13 +5,20 @@ import { POST as createOrder } from "@/app/api/orders/route";
 import { GET as getOrder } from "@/app/api/orders/[orderId]/route";
 import { POST as submitPayment } from "@/app/api/payments/route";
 import { DELAYED_PROCESSOR_MS, reconcilePayment, settleDelayedProcessorEvent } from "@/lib/payment/payment-service";
+import { DATA_SOURCES, type DataSource } from "@/lib/data-source";
 
-type OrderResponse = { order: { id: string; status: string; simulatedChargeCount?: number; events?: Array<{ type: string }> } };
+type OrderResponse = {
+  dataSource: DataSource;
+  order: { id: string; dataSource: DataSource; status: string; simulatedChargeCount?: number; events?: Array<{ type: string }> };
+};
 
 async function newOrder() {
   const response = await createOrder();
   expect(response.status).toBe(201);
-  return (await response.json() as OrderResponse).order;
+  const payload = await response.json() as OrderResponse;
+  expect(payload.dataSource).toBe(DATA_SOURCES.SIMULATED);
+  expect(payload.order.dataSource).toBe(DATA_SOURCES.SIMULATED);
+  return payload.order;
 }
 
 function paymentRequest(body: Record<string, unknown>) {
@@ -25,7 +32,10 @@ function paymentRequest(body: Record<string, unknown>) {
 async function orderSnapshot(orderId: string) {
   const response = await getOrder(new Request(`http://localhost/api/orders/${orderId}`), { params: Promise.resolve({ orderId }) });
   expect(response.status).toBe(200);
-  return (await response.json() as OrderResponse).order;
+  const payload = await response.json() as OrderResponse;
+  expect(payload.dataSource).toBe(DATA_SOURCES.SIMULATED);
+  expect(payload.order.dataSource).toBe(DATA_SOURCES.SIMULATED);
+  return payload.order;
 }
 
 async function dashboardSnapshot(orderId: string) {
@@ -45,6 +55,11 @@ describe("payment HTTP integration", () => {
     const order = await newOrder();
     const response = await paymentRequest({ orderId: order.id, idempotencyKey: "api-success", scenario: "SUCCESS" });
     expect(response.status).toBe(200);
+    const paymentBody = await response.json();
+    expect(paymentBody).toMatchObject({
+      dataSource: DATA_SOURCES.SIMULATED,
+      result: { dataSource: DATA_SOURCES.SIMULATED, orderStatus: "SUCCEEDED" },
+    });
 
     const persisted = await orderSnapshot(order.id);
     expect(persisted).toMatchObject({ status: "SUCCEEDED", simulatedChargeCount: 1 });
@@ -52,8 +67,9 @@ describe("payment HTTP integration", () => {
 
     const dashboard = await getDashboard();
     const dashboardBody = await dashboard.json();
+    expect(dashboardBody.dataSource).toBe(DATA_SOURCES.SIMULATED);
     expect(dashboardBody.metrics).toMatchObject({ total: 1, succeeded: 1, successRate: 100 });
-    expect(dashboardBody.transactions[0]).toMatchObject({ id: order.id, status: "SUCCEEDED", simulatedChargeCount: 1 });
+    expect(dashboardBody.transactions[0]).toMatchObject({ dataSource: DATA_SOURCES.SIMULATED, id: order.id, status: "SUCCEEDED", simulatedChargeCount: 1 });
   });
 
   it("returns a definitive decline and recovery data without a charge", async () => {

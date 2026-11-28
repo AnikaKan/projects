@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { calculateDashboardAnalytics, failureGuidance, type DashboardTransaction } from "@/lib/dashboard/analytics";
+import {
+  calculateDashboardAnalytics,
+  calculateLiveDashboardAnalytics,
+  failureGuidance,
+  type DashboardTransaction,
+} from "@/lib/dashboard/analytics";
+import { DATA_SOURCES } from "@/lib/data-source";
 
 const base = {
+  dataSource: DATA_SOURCES.SIMULATED,
   amountCents: 10_000,
   updatedAt: "2026-11-09T01:00:02.000Z",
   attemptId: "attempt",
@@ -52,5 +59,19 @@ describe("dashboard analytics", () => {
     expect(failureGuidance("FAILED", "BANK_HARD_DECLINE").action).toContain("another payment method");
     expect(failureGuidance("FAILED", "MERCHANT_VALIDATION_FAILED").action).toContain("configuration");
     expect(failureGuidance("UNKNOWN", "CLIENT_TIMEOUT").action).toContain("Do not create a replacement charge");
+  });
+
+  it("keeps simulated and live records out of each other's metrics", () => {
+    const simulated = transaction({ id: "demo", status: "SUCCEEDED", createdAt: "2026-11-08T01:00:00.000Z" });
+    const live = transaction({
+      id: "live",
+      dataSource: DATA_SOURCES.LIVE,
+      status: "FAILED",
+      createdAt: "2026-11-08T02:00:00.000Z",
+      simulatedChargeCount: 0,
+    });
+
+    expect(calculateDashboardAnalytics([simulated, live]).metrics).toMatchObject({ total: 1, succeeded: 1, failed: 0 });
+    expect(calculateLiveDashboardAnalytics([simulated, live]).metrics).toMatchObject({ total: 1, succeeded: 0, failed: 1 });
   });
 });

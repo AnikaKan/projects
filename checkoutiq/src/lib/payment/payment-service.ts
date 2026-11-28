@@ -4,6 +4,7 @@ import { db as defaultDb } from "@/lib/db";
 import { assertTransition } from "./state-machine";
 import { runSimulatedProcessor } from "./simulated-processor";
 import { isPaymentStatus, type PaymentScenario, type PaymentServiceResult, type PaymentStatus } from "./types";
+import { DATA_SOURCES } from "@/lib/data-source";
 
 type Database = typeof defaultDb;
 type ProcessPaymentInput = {
@@ -91,6 +92,7 @@ async function attemptResult(
 ): Promise<PaymentServiceResult> {
   if (!isPaymentStatus(orderStatus) || !isPaymentStatus(attempt.status)) throw new Error("Invalid stored payment status.");
   return {
+    dataSource: DATA_SOURCES.SIMULATED,
     orderId: attempt.orderId,
     orderStatus,
     attemptId: attempt.id,
@@ -120,6 +122,7 @@ async function blockedResult(
     },
   });
   return {
+    dataSource: DATA_SOURCES.SIMULATED,
     orderId: input.orderId,
     orderStatus,
     idempotencyKey: input.idempotencyKey,
@@ -386,7 +389,7 @@ export async function reconcilePayment(orderId: string, database: Database = def
     });
     if (!order || !isPaymentStatus(order.status)) throw new Error("Order not found.");
     if (order.status !== "UNKNOWN") {
-      return { orderId, orderStatus: order.status, reconciled: false, simulatedChargeCount: await simulatedChargeCount(database, orderId) };
+      return { dataSource: DATA_SOURCES.SIMULATED, orderId, orderStatus: order.status, reconciled: false, simulatedChargeCount: await simulatedChargeCount(database, orderId) };
     }
     const unknownAttempt = order.paymentAttempts.find((item) => item.status === "UNKNOWN");
     if (!unknownAttempt) throw new Error("No unknown attempt to reconcile.");
@@ -405,7 +408,7 @@ export async function reconcilePayment(orderId: string, database: Database = def
           createdAt: now,
         },
       });
-      return { orderId, orderStatus: "UNKNOWN" as const, reconciled: false, pending: true, simulatedChargeCount: 0 };
+      return { dataSource: DATA_SOURCES.SIMULATED, orderId, orderStatus: "UNKNOWN" as const, reconciled: false, pending: true, simulatedChargeCount: 0 };
     }
 
     const resolvedStatus: PaymentStatus = attempt.processorOutcome === "SUCCEEDED" ? "SUCCEEDED" : "FAILED";
@@ -434,6 +437,7 @@ export async function reconcilePayment(orderId: string, database: Database = def
       });
     });
     return {
+      dataSource: DATA_SOURCES.SIMULATED,
       orderId,
       orderStatus: resolvedStatus,
       attemptId: attempt.id,

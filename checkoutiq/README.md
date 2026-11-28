@@ -1,8 +1,17 @@
 # CheckoutIQ
 
-CheckoutIQ is a local, full-stack **payment reliability and recovery simulator**. It demonstrates how a merchant can distinguish a confirmed failure from an uncertain outcome, reconcile a timeout, and prevent duplicate charges.
+CheckoutIQ contains two deliberately separate product areas:
+
+- **Demo Lab:** a local, full-stack payment reliability and recovery simulator.
+- **Live Operations:** a disconnected shell for a future read-only merchant product. It currently has no provider connection, transactions, or metrics.
 
 > CheckoutIQ uses simulated payment processing only. It does not collect card data, create charges, connect to a payment gateway, or claim an Apple Pay integration.
+
+## Demo and live boundary
+
+The current checkout (`/`), failure simulator (`/simulator`), and payment-health dashboard (`/dashboard`) form the **Demo Lab**. Their SQLite orders, payment attempts, simulated charges, events, charts, and metrics are all tagged `SIMULATED` at the domain and API boundaries.
+
+`/live` is a separate **Live Operations** destination with a `LIVE` data-source identity and an explicit `NOT_CONNECTED` state. It intentionally displays no transactions or metrics. The future live product must use separate storage and `/api/live` services; it must never query the Demo Lab SQLite tables or reuse simulated dashboard analytics without a `LIVE` source filter.
 
 ## Current milestone
 
@@ -22,12 +31,16 @@ The initial working application includes:
 - An explicit controlled-retry contract for confirmed failures (`retryOfAttemptId`).
 - A payment reliability dashboard at `/dashboard` with calculated KPIs, interactive Recharts visualizations, state/error filters, transaction drill-down, and persisted event history.
 - A deterministic 36-transaction demonstration dataset covering processor latency, issuer declines, integration errors, timeouts, and safely handled duplicates.
+- An explicit `SIMULATED | LIVE` data-source boundary with source-filtered analytics.
+- A separate `/live` route that explains the future read-only product and shows an honest disconnected state without fake metrics.
 
-The dedicated operations dashboard is planned as the next milestone. The checkout and failure simulator both use the same server-owned state machine and SQLite event history.
+The checkout, failure simulator, and demo dashboard use the same server-owned state machine and SQLite event history. Live provider connectivity, authentication, and live persistence are future milestones and are not implemented.
 
 ## Architecture
 
-The App Router UI calls route handlers under `/api`. Route handlers delegate to a payment domain service, which is the only layer allowed to change payment state. The service creates a durable `PROCESSING` attempt before invoking a deterministic processor. SQLite uniqueness protects both idempotency keys and the one-charge-per-order ledger. An order-scoped server queue plus compare-and-swap database updates serialize local concurrent requests, while immutable event records make every decision inspectable.
+The Demo Lab UI calls route handlers under `/api`. Route handlers delegate to a payment domain service, which is the only layer allowed to change simulated payment state. The service creates a durable `PROCESSING` attempt before invoking a deterministic processor. SQLite uniqueness protects both idempotency keys and the one-charge-per-order ledger. An order-scoped server queue plus compare-and-swap database updates serialize local concurrent requests, while immutable event records make every decision inspectable.
+
+`src/lib/data-source.ts` owns the shared source discriminator. Demo APIs return `dataSource: "SIMULATED"`; demo dashboard transactions carry the same marker; and analytics filter by source before calculating metrics. `src/lib/live/boundary.ts` defines the disconnected live-product contract without implementing a provider integration.
 
 ## Run locally
 

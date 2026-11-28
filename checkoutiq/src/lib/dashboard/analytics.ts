@@ -1,4 +1,5 @@
 import type { PaymentStatus } from "@/lib/payment/types";
+import { DATA_SOURCES, recordsForDataSource, type DataSource } from "@/lib/data-source";
 
 export type DashboardEvent = {
   id: string;
@@ -8,6 +9,7 @@ export type DashboardEvent = {
 };
 
 export type DashboardTransaction = {
+  dataSource: DataSource;
   id: string;
   orderNumber: string;
   status: PaymentStatus;
@@ -41,7 +43,7 @@ const round = (value: number, places = 1) => {
   return Math.round(value * factor) / factor;
 };
 
-export function calculateDashboardAnalytics(transactions: DashboardTransaction[]) {
+function calculateAnalytics(transactions: DashboardTransaction[]) {
   const total = transactions.length;
   const succeeded = transactions.filter((item) => item.status === "SUCCEEDED").length;
   const failed = transactions.filter((item) => item.status === "FAILED").length;
@@ -121,6 +123,14 @@ export function calculateDashboardAnalytics(transactions: DashboardTransaction[]
     latencyDistribution,
     reliabilityTrend,
   };
+}
+
+export function calculateDashboardAnalytics(transactions: DashboardTransaction[]) {
+  return calculateAnalytics(recordsForDataSource(transactions, DATA_SOURCES.SIMULATED));
+}
+
+export function calculateLiveDashboardAnalytics(transactions: DashboardTransaction[]) {
+  return calculateAnalytics(recordsForDataSource(transactions, DATA_SOURCES.LIVE));
 }
 
 export function failureGuidance(status: PaymentStatus, errorCode?: string | null) {

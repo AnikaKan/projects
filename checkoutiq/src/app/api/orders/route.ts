@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { DATA_SOURCES } from "@/lib/data-source";
 
 export async function POST() {
   const order = await db.order.create({
@@ -11,5 +12,8 @@ export async function POST() {
       events: { create: { type: "ORDER_CREATED", message: "A new simulated checkout order was created." } },
     },
   });
-  return NextResponse.json({ order }, { status: 201 });
+  return NextResponse.json({
+    dataSource: DATA_SOURCES.SIMULATED,
+    order: { ...order, dataSource: DATA_SOURCES.SIMULATED },
+  }, { status: 201 });
 }
