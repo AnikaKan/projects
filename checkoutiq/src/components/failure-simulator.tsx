@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
-import { ActivityIcon, AlertIcon, CheckIcon, ClockIcon, RefreshIcon, ShieldIcon } from "./icons";
+import { AlertIcon, ClockIcon, RefreshIcon, ShieldIcon } from "./icons";
+import { SiteNav } from "./site-nav";
 import type { PaymentScenario, PaymentStatus } from "@/lib/payment/types";
 
 type Phase = "idle" | "creating" | "processing" | "pending" | "reconciling" | "complete" | "error";
@@ -25,10 +25,8 @@ type Order = {
   paymentAttempts?: Attempt[];
   events?: PaymentEvent[];
 };
-
 type ScenarioDefinition = {
   value: PaymentScenario;
-  short: string;
   title: string;
   description: string;
   customer: string;
@@ -41,79 +39,72 @@ type ScenarioDefinition = {
 const scenarios: ScenarioDefinition[] = [
   {
     value: "SUCCESS",
-    short: "Control",
-    title: "Successful payment",
-    description: "The processor accepts the simulated authorization and returns a definitive success response.",
+    title: "Payment works",
+    description: "The payment is approved right away.",
     customer: "Payment confirmed. The order is complete.",
     classification: "No error",
     code: "PAYMENT_SUCCEEDED",
-    action: "Fulfill the order. Block any later payment attempt for the same order.",
+    action: "Finish the order. Do not accept another payment for it.",
     tone: "positive",
   },
   {
     value: "HARD_DECLINE",
-    short: "Issuer",
-    title: "Bank hard decline",
-    description: "The simulated issuer rejects the authorization with a definitive decline. No charge was created.",
-    customer: "Payment declined. Ask the customer to use another payment method.",
-    classification: "Issuer · hard decline",
+    title: "Bank says no",
+    description: "The bank declines the payment. No charge is made.",
+    customer: "Payment declined. Try a different payment method.",
+    classification: "Bank decline",
     code: "BANK_HARD_DECLINE",
-    action: "Do not retry automatically. Let the customer choose a different payment method.",
+    action: "Ask the customer to use another payment method.",
     tone: "negative",
   },
   {
     value: "MERCHANT_VALIDATION_FAILURE",
-    short: "Integration",
-    title: "Merchant validation failure",
-    description: "Checkout cannot establish a valid simulated merchant session, so processing stops before authorization.",
-    customer: "Payment is temporarily unavailable. No charge was attempted.",
-    classification: "Merchant integration",
+    title: "Store setup problem",
+    description: "The store setup fails before the payment reaches the bank.",
+    customer: "Payment is unavailable. No charge was attempted.",
+    classification: "Store setup",
     code: "MERCHANT_VALIDATION_FAILED",
-    action: "Inspect merchant configuration and validation logs, then retry only after remediation.",
+    action: "Fix the store setup, then try again.",
     tone: "negative",
   },
   {
     value: "PROCESSOR_FAILURE",
-    short: "Processor",
-    title: "Payment processor failure",
-    description: "The simulated processor is unavailable before it accepts the payment request.",
-    customer: "Payment could not be processed. Try again in a moment.",
-    classification: "Processor availability",
+    title: "Payment service is down",
+    description: "The payment service cannot accept the request.",
+    customer: "Payment could not be processed. Try again soon.",
+    classification: "Service unavailable",
     code: "PROCESSOR_UNAVAILABLE",
-    action: "Apply a bounded backoff. A new attempt is safe because acceptance never occurred.",
+    action: "Wait briefly, then try a new payment.",
     tone: "negative",
   },
   {
     value: "CLIENT_TIMEOUT_BACKEND_SUCCESS",
-    short: "Uncertain",
-    title: "Client timeout, backend success",
-    description: "The client loses the response after submission. The processor succeeds, but the merchant initially cannot prove the outcome.",
-    customer: "Payment confirmation pending. Do not close or retry checkout.",
-    classification: "Network · uncertain outcome",
+    title: "Screen times out, payment works",
+    description: "The screen loses the answer, but the payment finishes in the background.",
+    customer: "Payment confirmation pending. Do not pay again.",
+    classification: "Unknown result",
     code: "CLIENT_TIMEOUT",
-    action: "Keep the order in UNKNOWN, reconcile the original attempt, and never create a replacement charge first.",
+    action: "Check the first payment before allowing another one.",
     tone: "warning",
   },
   {
     value: "DUPLICATE_REQUEST",
-    short: "Idempotency",
-    title: "Duplicate payment request",
-    description: "The client submits the same logical payment twice with one idempotency key.",
-    customer: "Payment confirmed once. The duplicate request is invisible to the customer.",
-    classification: "Duplicate · sequential",
+    title: "Pay button sent twice",
+    description: "The same payment request arrives twice.",
+    customer: "Payment confirmed once. The second request is safely ignored.",
+    classification: "Duplicate request",
     code: "DUPLICATE_REUSED",
-    action: "Return the original operation and record that a duplicate charge was prevented.",
+    action: "Reuse the first result. Do not make another charge.",
     tone: "neutral",
   },
   {
     value: "CONCURRENT_DUPLICATE_REQUESTS",
-    short: "Concurrency",
-    title: "Concurrent duplicate requests",
-    description: "Three requests race with the same idempotency key. The server serializes them into one payment operation.",
-    customer: "Payment confirmed once, even though multiple requests raced.",
-    classification: "Duplicate · concurrent",
+    title: "Many Pay requests at once",
+    description: "Three matching requests arrive at the same time.",
+    customer: "Payment confirmed once, even with many requests.",
+    classification: "Requests arrived together",
     code: "DUPLICATE_REUSED",
-    action: "Reuse the winning operation. Monitor duplicate frequency for client-side retry defects.",
+    action: "Use the first payment and block the rest.",
     tone: "neutral",
   },
 ];
@@ -122,11 +113,11 @@ const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "curren
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function actorFor(type: string) {
-  if (type.startsWith("ORDER")) return "Merchant";
-  if (type.startsWith("RECONCILIATION")) return "Recovery worker";
-  if (type.includes("DUPLICATE")) return "Payment API";
-  if (type.includes("OUTCOME_UNKNOWN")) return "Client + API";
-  return "Payment backend";
+  if (type.startsWith("ORDER")) return "Store";
+  if (type.startsWith("RECONCILIATION")) return "Safety check";
+  if (type.includes("DUPLICATE")) return "Payment server";
+  if (type.includes("OUTCOME_UNKNOWN")) return "Checkout";
+  return "Payment server";
 }
 
 export function FailureSimulator() {
@@ -151,8 +142,7 @@ export function FailureSimulator() {
 
   async function run() {
     const token = ++generation.current;
-    const nextRun = runNumber + 1;
-    setRunNumber(nextRun);
+    setRunNumber((current) => current + 1);
     setOrder(null);
     setDuplicates(0);
     setDuplicateMessage(null);
@@ -187,11 +177,7 @@ export function FailureSimulator() {
         const retryResponse = await fetch("/api/payments", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            orderId: firstResult.id,
-            idempotencyKey: `unsafe-retry-${firstResult.id}`,
-            scenario: "SUCCESS",
-          }),
+          body: JSON.stringify({ orderId: firstResult.id, idempotencyKey: `unsafe-retry-${firstResult.id}`, scenario: "SUCCESS" }),
         });
         const retryPayload = await retryResponse.json();
         if (!retryResponse.ok) throw new Error(retryPayload.error ?? "The protected retry failed.");
@@ -229,71 +215,95 @@ export function FailureSimulator() {
     setError(null);
   }
 
-  const customerResult =
-    phase === "pending" || phase === "reconciling"
-      ? "Payment confirmation pending. We’re checking the original payment—do not retry."
-      : order?.status === "SUCCEEDED" && selected === "CLIENT_TIMEOUT_BACKEND_SUCCESS"
-        ? "Payment confirmed after reconciliation. Your order is complete."
-        : definition.customer;
-  const backendStatus =
-    phase === "pending" || phase === "reconciling"
-      ? "Processor: PROCESSING · Merchant record: UNKNOWN"
-      : attempt
-        ? `Processor: ${attempt.processorOutcome ?? attempt.status} · Attempt: ${attempt.status}`
-        : "Not started";
+  const customerResult = phase === "pending" || phase === "reconciling"
+    ? "Payment pending. Do not pay again."
+    : order?.status === "SUCCEEDED" && selected === "CLIENT_TIMEOUT_BACKEND_SUCCESS"
+      ? "Payment confirmed after the safety check."
+      : definition.customer;
+  const backendStatus = phase === "pending" || phase === "reconciling"
+    ? "The payment may still finish. The store marks it UNKNOWN."
+    : attempt
+      ? `Processor: ${attempt.processorOutcome ?? attempt.status} · Saved state: ${attempt.status}`
+      : "Not started";
+  const statusText = phase === "pending" ? "Waiting for the answer" : phase === "reconciling" ? "Checking the first payment" : phase === "complete" ? "Finished" : phase === "error" ? "Stopped" : "Running";
 
   return (
     <main className="sim-shell">
-      <header className="sim-topbar">
-        <Link className="brand" href="/"><span className="brand-mark"><ActivityIcon /></span><span>CheckoutIQ</span></Link>
-        <nav className="product-nav" aria-label="Product navigation"><Link href="/">Checkout</Link><Link className="active" href="/simulator">Failure simulator</Link><Link href="/dashboard">Operations</Link></nav>
-        <span className="simulation-badge"><span /> Simulation only</span>
-      </header>
+      <SiteNav active="simulator" />
 
-      <section className="sim-heading">
-        <div><p className="eyebrow">Payment operations · deterministic lab</p><h1>See every side of a<br />payment failure.</h1></div>
-        <div className="sim-heading-copy"><p>Run a checkout and trace what the customer sees, what the merchant knows, and what actually happened in the backend.</p><div><span className="legend-dot customer" /> Customer <span className="legend-dot merchant" /> Merchant <span className="legend-dot backend" /> Backend</div></div>
+      <section className="sim-simple-hero">
+        <span className="page-step">Step 2 of 3</span>
+        <h1>Try a payment problem.</h1>
+        <p>Pick one problem. We will show what the customer, store, and payment system see.</p>
       </section>
 
-      <div className="sim-grid">
-        <aside className="scenario-panel">
-          <div className="panel-heading"><span>01</span><div><p className="section-kicker">Failure injection</p><h2>Choose a scenario</h2></div></div>
-          <div className="scenario-menu" role="radiogroup" aria-label="Failure scenario">
-            {scenarios.map((item) => (
-              <button key={item.value} role="radio" aria-checked={selected === item.value} className={selected === item.value ? "scenario-option active" : "scenario-option"} onClick={() => { if (!running) { setSelected(item.value); reset(); } }} disabled={running}>
-                <span className="scenario-index">{String(scenarios.indexOf(item) + 1).padStart(2, "0")}</span><span><strong>{item.title}</strong><small>{item.short}</small></span><span className="choice-dot" />
-              </button>
-            ))}
+      <div className="sim-simple-layout">
+        <section className="sim-control-card">
+          <label htmlFor="scenario"><span>Choose a problem</span></label>
+          <select id="scenario" value={selected} onChange={(event) => { setSelected(event.target.value as PaymentScenario); reset(); }} disabled={running}>
+            {scenarios.map((item) => <option key={item.value} value={item.value}>{item.title}</option>)}
+          </select>
+          <div className={`simple-scenario-note ${definition.tone}`}>
+            <strong>{definition.title}</strong>
+            <p>{definition.description}</p>
           </div>
-          <div className="scenario-actions"><button className="run-button" onClick={run} disabled={running}>{running ? <><span className="spinner" /> Running simulation…</> : <><ActivityIcon /> Run checkout</>}</button><button className="reset-button" onClick={reset} disabled={phase === "idle"}><RefreshIcon /> Reset</button></div>
-        </aside>
+          <div className="sim-buttons">
+            <button className="run-button" onClick={run} disabled={running}>{running ? <><span className="spinner" />Running…</> : "Run checkout"}</button>
+            <button className="reset-button" onClick={reset} disabled={phase === "idle"}><RefreshIcon />Reset</button>
+          </div>
+          <p className="sim-safe-note"><ShieldIcon />No real money is used.</p>
+        </section>
 
-        <section className="sim-stage">
-          <div className={`scenario-brief ${definition.tone}`}><div className="brief-code">{definition.short}</div><div><p className="section-kicker">Selected scenario</p><h2>{definition.title}</h2><p>{definition.description}</p></div><code>{definition.code}</code></div>
-
+        <section className="sim-result-area">
           {phase === "idle" ? (
-            <div className="empty-simulation"><div className="empty-orbit"><ActivityIcon /></div><h3>Ready to simulate</h3><p>Select a scenario, then run checkout to generate a new isolated order and deterministic payment trace.</p><div><ShieldIcon /> No real payment method or money is used.</div></div>
+            <div className="simple-empty-state">
+              <ShieldIcon />
+              <h2>Ready when you are</h2>
+              <p>Choose a problem, then press <strong>Run checkout</strong>.</p>
+            </div>
           ) : (
-            <div className="simulation-results">
-              <div className="run-status"><div><span className={`live-indicator ${phase}`} /><strong>{phase === "pending" ? "Waiting for confirmation" : phase === "reconciling" ? "Reconciling original attempt" : phase === "complete" ? "Simulation complete" : phase === "error" ? "Simulation interrupted" : "Running checkout"}</strong></div><div>{order?.orderNumber ?? "Creating order…"}{runNumber > 0 && <span>Run {String(runNumber).padStart(2, "0")}</span>}</div></div>
-              {(phase === "pending" || phase === "reconciling") && <div className="pending-banner"><ClockIcon /><div><strong>Payment confirmation pending</strong><p>The client timed out. CheckoutIQ is holding the order in UNKNOWN and reconciling the original operation.</p></div><span className="pending-pulse" /></div>}
+            <>
+              <div className="simple-run-bar">
+                <span className={`live-indicator ${phase}`} />
+                <strong>{statusText}</strong>
+                <span>{order?.orderNumber ?? "Making an order…"} · Run {runNumber}</span>
+              </div>
+
+              {(phase === "pending" || phase === "reconciling") && (
+                <div className="pending-banner"><ClockIcon /><div><strong>Payment confirmation pending</strong><p>We are checking the first payment. A second payment is blocked.</p></div></div>
+              )}
               {error && <div className="inline-error"><AlertIcon />{error}</div>}
 
-              <div className="charge-proof"><strong className="charge-count-value">{order?.simulatedChargeCount ?? 0}</strong><div><span>Simulated charge count</span><b>{(order?.simulatedChargeCount ?? 0) === 1 ? "Exactly one confirmed simulated charge" : "No confirmed simulated charge"}</b></div>{duplicateMessage && <div className="duplicate-proof"><ShieldIcon /><strong>{duplicateMessage}</strong></div>}</div>
-
-              <div className="perspective-grid">
-                <article className="perspective customer-card"><div className="perspective-label"><span>C</span> Customer</div><h3>{phase === "creating" || phase === "processing" ? "Processing payment…" : customerResult}</h3><p>{phase === "pending" || phase === "reconciling" ? "The pay button stays locked while status is uncertain." : order?.status === "FAILED" ? "A confirmed failure can offer a safe retry path." : "The UI reflects only confirmed server state."}</p></article>
-                <article className="perspective merchant-card"><div className="perspective-label"><span>M</span> Merchant</div><div className={`status-pill status-${order?.status?.toLowerCase() ?? "created"}`}>{order?.status ?? "CREATED"}</div><h3>{order?.status === "UNKNOWN" ? "Fulfillment is on hold" : order?.status === "FAILED" ? "No payment captured" : order?.status === "SUCCEEDED" ? "Order is safe to fulfill" : "Awaiting a definitive state"}</h3><p>{order ? `${money(order.totalCents)} simulated order` : "Creating a fresh order"}</p></article>
-                <article className="perspective backend-card"><div className="perspective-label"><span>B</span> Backend</div><div className="backend-state"><span className={attempt?.processorOutcome === "SUCCEEDED" ? "green" : ""} />{backendStatus}</div><h3>{duplicates > 0 ? `${duplicates} duplicate charge${duplicates > 1 ? "s" : ""} prevented` : attempt?.errorCode ?? "Server-side state enforced"}</h3><p>Idempotency key and order state are checked before processor invocation.</p></article>
+              <div className="simple-perspectives">
+                <article><span>Customer sees</span><h3>{phase === "creating" || phase === "processing" ? "Payment processing…" : customerResult}</h3></article>
+                <article><span>Store knows</span><h3>{order?.status === "UNKNOWN" ? "Wait before filling the order." : order?.status === "FAILED" ? "No payment was made." : order?.status === "SUCCEEDED" ? "The order can be filled." : "Waiting for a final answer."}</h3><p>Status: {order?.status ?? "CREATED"}</p></article>
+                <article><span>Payment system says</span><h3>{backendStatus}</h3></article>
               </div>
 
-              <div className="analysis-grid">
-                <article className="classification-card"><p className="section-kicker">Error classification</p><div className="classification-title"><span className={`class-icon ${definition.tone}`}>{definition.tone === "positive" ? <CheckIcon /> : definition.tone === "warning" ? <ClockIcon /> : <AlertIcon />}</span><div><h3>{attempt?.errorCategory ?? definition.classification}</h3><code>{attempt?.errorCode ?? definition.code}</code></div></div><p>{attempt?.errorMessage ?? definition.description}</p></article>
-                <article className="action-card"><p className="section-kicker">Recommended next action</p><div><ShieldIcon /><p>{definition.action}</p></div>{order?.status === "UNKNOWN" && <span>Retry blocked until reconciliation</span>}{order?.status === "SUCCEEDED" && <span>Additional charge blocked</span>}</article>
+              <div className="simple-safety-row">
+                <div className="simple-charge-count"><strong>{order?.simulatedChargeCount ?? 0}</strong><span>Charges made</span></div>
+                <div><ShieldIcon /><span><strong>{duplicates > 0 ? duplicateMessage ?? `${duplicates} extra charge${duplicates > 1 ? "s" : ""} stopped.` : "Duplicate-charge protection is on."}</strong><p>The same order can be charged at most once.</p></span></div>
               </div>
 
-              <article className="timeline-card"><div className="timeline-heading"><div><p className="section-kicker">Server event log</p><h3>Event-by-event timeline</h3></div><span>{order?.events?.length ?? 0} events</span></div><div className="timeline-list">{(order?.events ?? []).slice().reverse().map((event, index) => <div className="timeline-event" key={event.id}><div className="timeline-rail"><span>{index + 1}</span><i /></div><div className="timeline-content"><div><strong>{event.type.replaceAll("_", " ")}</strong><span>{actorFor(event.type)}</span></div><p>{event.message}</p><time>{new Date(event.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time></div></div>)}{running && <div className="timeline-event active"><div className="timeline-rail"><span><span className="spinner dark" /></span></div><div className="timeline-content"><div><strong>{phase === "pending" ? "RECONCILIATION SCHEDULED" : phase.replaceAll("_", " ").toUpperCase()}</strong><span>Simulator</span></div><p>{phase === "pending" ? "Waiting before querying the original processor operation…" : "The deterministic scenario is progressing…"}</p></div></div>}</div></article>
-            </div>
+              <div className="simple-next-action">
+                <span>What should happen next?</span>
+                <p>{definition.action}</p>
+              </div>
+
+              <details className="technical-details">
+                <summary>Show technical details and event history</summary>
+                <div className="technical-grid">
+                  <section><span>Error type</span><strong>{attempt?.errorCategory ?? definition.classification}</strong><code>{attempt?.errorCode ?? definition.code}</code></section>
+                  <section><span>Order amount</span><strong>{order ? money(order.totalCents) : "—"}</strong><code>{order?.status ?? "CREATED"}</code></section>
+                </div>
+                <div className="simple-timeline">
+                  {(order?.events ?? []).slice().reverse().map((event, index) => (
+                    <div key={event.id}><span>{index + 1}</span><section><strong>{event.type.replaceAll("_", " ")}</strong><small>{actorFor(event.type)}</small><p>{event.message}</p></section></div>
+                  ))}
+                  {running && <div><span><span className="spinner dark" /></span><section><strong>{statusText}</strong><p>The demo is still running.</p></section></div>}
+                </div>
+              </details>
+            </>
           )}
         </section>
       </div>

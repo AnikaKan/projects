@@ -9,13 +9,13 @@ export type CustomerStatusPresentation = {
 export function customerStatusFor(status?: PaymentStatus): CustomerStatusPresentation {
   switch (status) {
     case "PROCESSING":
-      return { title: "Payment processing", description: "The original payment is still processing. CheckoutIQ is refreshing its persisted status.", tone: "warning" };
+      return { title: "Payment processing", description: "Please wait. We are checking this payment.", tone: "warning" };
     case "SUCCEEDED":
-      return { title: "Payment confirmed", description: "Your simulated order is confirmed. No additional payment can be created.", tone: "success" };
+      return { title: "Payment confirmed", description: "Your simulated order is complete. You cannot be charged again.", tone: "success" };
     case "FAILED":
-      return { title: "Payment not completed", description: "The failure was confirmed. It is safe to try a new simulated payment attempt.", tone: "danger" };
+      return { title: "Payment not completed", description: "No charge was made. It is safe to try again.", tone: "danger" };
     case "UNKNOWN":
-      return { title: "Confirmation pending", description: "A timeout is not proof of failure. Reconcile before retrying.", tone: "warning" };
+      return { title: "Confirmation pending", description: "Do not pay again yet. We need to check the first payment.", tone: "warning" };
     default:
       return null;
   }
