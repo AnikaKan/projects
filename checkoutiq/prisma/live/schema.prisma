@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/@checkoutiq/live-prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("LIVE_DATABASE_URL")
+}
+
+enum LiveDataSource {
+  LIVE
+}
+
+enum MembershipRole {
+  ADMIN
+  ENGINEER
+  SUPPORT
+  VIEWER
+}
+
+enum ProviderConnectionStatus {
+  NOT_CONNECTED
+  TESTING
+  CONNECTED
+  ERROR
+  DISABLED
+}
+
+enum LivePaymentStatus {
+  CREATED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+  REFUNDED
+}
+
+enum ReconciliationStatus {
+  PENDING
+  RUNNING
+  RESOLVED
+  RETRY_SCHEDULED
+  FAILED
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model Organization {
+  organizationId      String               @id @default(cuid())
+  dataSource          LiveDataSource       @default(LIVE)
+  name                String
+  slug                String               @unique
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  users               User[]
+  memberships         Membership[]
+  providerConnections ProviderConnection[]
+  transactions        LiveTransaction[]
+  paymentEvents       LivePaymentEvent[]
+  reconciliationJobs  ReconciliationJob[]
+  alerts              Alert[]
+  auditLogs           AuditLog[]
+
+  @@index([dataSource, createdAt])
+}
+
+model User {
+  id             String         @id @default(cuid())
+  organizationId String
+  dataSource     LiveDataSource @default(LIVE)
+  email          String
+  displayName    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  memberships    Membership[]
+  auditLogs      AuditLog[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, email])
+  @@index([organizationId, createdAt])
+}
+
+model Membership {
+  id             String         @id @default(cuid())
+  organizationId String
+  userId         String
+  dataSource     LiveDataSource @default(LIVE)
+  role           MembershipRole
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  user           User           @relation(fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId, role])
+  @@index([userId])
+}
+
+model ProviderConnection {
+  id              String                   @id @default(cuid())
+  organizationId  String
+  dataSource      LiveDataSource           @default(LIVE)
+  provider        String
+  environment     String
+  status          ProviderConnectionStatus @default(NOT_CONNECTED)
+  secretReference String?
+  lastCheckedAt   DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  organization    Organization             @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  transactions    LiveTransaction[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, provider, environment])
+  @@index([organizationId, status])
+}
+
+model LiveTransaction {
+  id                   String              @id @default(cuid())
+  organizationId       String
+  providerConnectionId String
+  dataSource           LiveDataSource      @default(LIVE)
+  providerPaymentId    String
+  merchantOrderId      String?
+  status               LivePaymentStatus
+  amountCents          Int
+  currency             String
+  errorCode            String?
+  errorCategory        String?
+  occurredAt           DateTime
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  organization         Organization        @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  providerConnection   ProviderConnection  @relation(fields: [organizationId, providerConnectionId], references: [organizationId, id], onDelete: Restrict)
+  events               LivePaymentEvent[]
+  reconciliationJobs   ReconciliationJob[]
+  alerts               Alert[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, providerPaymentId])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, merchantOrderId])
+  @@index([providerConnectionId, createdAt])
+}
+
+model LivePaymentEvent {
+  id              String          @id @default(cuid())
+  organizationId  String
+  transactionId   String
+  dataSource      LiveDataSource  @default(LIVE)
+  providerEventId String
+  type            String
+  message         String
+  occurredAt      DateTime
+  receivedAt      DateTime        @default(now())
+  createdAt       DateTime        @default(now())
+  organization    Organization    @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  transaction     LiveTransaction @relation(fields: [organizationId, transactionId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, providerEventId])
+  @@index([organizationId, occurredAt])
+  @@index([transactionId, occurredAt])
+}
+
+model ReconciliationJob {
+  id             String               @id @default(cuid())
+  organizationId String
+  transactionId  String
+  dataSource     LiveDataSource       @default(LIVE)
+  jobKey         String
+  status         ReconciliationStatus @default(PENDING)
+  attemptCount   Int                  @default(0)
+  runAt          DateTime
+  lastError      String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  transaction    LiveTransaction      @relation(fields: [organizationId, transactionId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, transactionId, jobKey])
+  @@index([organizationId, status, runAt])
+  @@index([transactionId, createdAt])
+}
+
+model Alert {
+  id             String           @id @default(cuid())
+  organizationId String
+  transactionId  String?
+  dataSource     LiveDataSource   @default(LIVE)
+  dedupeKey      String
+  status         AlertStatus      @default(OPEN)
+  category       String
+  title          String
+  message        String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  resolvedAt     DateTime?
+  organization   Organization     @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  transaction    LiveTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, dedupeKey])
+  @@index([organizationId, status, createdAt])
+  @@index([transactionId])
+}
+
+model AuditLog {
+  id             String         @id @default(cuid())
+  organizationId String
+  actorUserId    String?
+  dataSource     LiveDataSource @default(LIVE)
+  action         String
+  entityType     String
+  entityId       String?
+  metadataJson   Json?
+  createdAt      DateTime       @default(now())
+  organization   Organization   @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  actorUser      User?          @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorUserId, createdAt])
+}

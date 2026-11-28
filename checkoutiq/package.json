@@ -4,22 +4,34 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
+    "prebuild": "npm run db:live:generate",
     "build": "next build --webpack",
     "lint": "eslint .",
     "start": "next start",
+    "pretypecheck": "npm run db:live:generate",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:push": "node scripts/init-db.mjs",
     "db:seed": "node --env-file=.env --experimental-strip-types scripts/seed-demo.ts",
     "db:studio": "prisma studio",
-    "test": "DATABASE_URL=file:./test.db node scripts/init-db.mjs --reset && DATABASE_URL=file:./test.db vitest run"
+    "db:live:generate": "node scripts/live-prisma.mjs generate",
+    "db:live:validate": "node scripts/live-prisma.mjs validate",
+    "db:live:migrate": "node scripts/live-prisma.mjs migrate deploy",
+    "db:live:migrate:dev": "node scripts/live-prisma.mjs migrate dev",
+    "db:live:studio": "node scripts/live-prisma.mjs studio",
+    "live:db:up": "docker compose -f compose.live.yml up -d --wait",
+    "live:db:down": "docker compose -f compose.live.yml down",
+    "pretest": "npm run db:live:generate",
+    "test": "DATABASE_URL=file:./test.db node scripts/init-db.mjs --reset && DATABASE_URL=file:./test.db vitest run",
+    "test:live-db": "node scripts/run-live-db-tests.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.1",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "recharts": "3.10.1"
+    "recharts": "3.10.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.4",

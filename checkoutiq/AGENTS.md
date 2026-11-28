@@ -12,10 +12,14 @@ The routes `/`, `/simulator`, and `/dashboard` are the Demo Lab. `/live` is the 
 - `src/components`: interactive client UI.
 - `src/lib/dashboard`: derived reliability metrics and deterministic demo data.
 - `src/lib/data-source.ts`: the shared `SIMULATED | LIVE` discriminator and source filtering.
-- `src/lib/live`: contracts for the disconnected live-product boundary only.
+- `src/lib/live`: live domain types, tenant-aware services, repository contracts, and PostgreSQL persistence adapters.
 - `src/lib/payment`: payment domain types, state transitions, deterministic processor, and orchestration service.
 - `src/lib/db.ts`: the shared Prisma client.
 - `prisma/schema.prisma`: SQLite persistence for orders, attempts, the simulated charge ledger, and immutable events.
+- `prisma/live/schema.prisma`: separate PostgreSQL persistence for organization-scoped live-product records.
+- `src/lib/live/db.ts`: the server-only live Prisma client; it must never be imported into client components.
+- `src/lib/live/persistence`: live repository implementations. UI and route handlers must not query live Prisma directly.
+- `src/app/api/live`: live-only route handlers. These routes must not import `src/lib/payment` or the simulated processor.
 - `tests`: state-machine and payment-correctness tests.
 
 The HTTP layer validates transport input and calls the domain service. Payment correctness belongs in the server-side domain service, never only in the UI.
@@ -29,6 +33,25 @@ The HTTP layer validates transport input and calls the domain service. Payment c
 5. Simulated records must never appear in live metrics, alerts, reconciliation, or merchant exports.
 6. The disconnected `/live` page must not invent transactions or metrics.
 7. No provider credential, real card data, or charge-creation behavior belongs in the Demo Lab.
+8. The live PostgreSQL schema and generated client remain separate from the demo SQLite schema and client.
+9. Every live operational record carries `organizationId` and `dataSource: LIVE`; `Organization.organizationId` is the tenant root.
+10. Every live repository query includes `organizationId`, and the service validates the returned tenant and source again.
+11. Live APIs return minimal DTOs and never expose `secretReference` or raw persistence records.
+12. When PostgreSQL is unavailable, live APIs return an empty `NOT_CONNECTED` response rather than simulated fallback data.
+13. `x-checkoutiq-organization-id` is temporary development context only; it is not authorization and must be replaced by verified session-derived tenant context before public deployment.
+
+## Live persistence commands
+
+```bash
+npm run live:db:up
+npm run db:live:generate
+npm run db:live:validate
+npm run db:live:migrate
+npm run test:live-db
+npm run live:db:down
+```
+
+Never commit `LIVE_DATABASE_URL`, production database credentials, provider secrets, raw card data, security codes, or wallet cryptograms. `ProviderConnection.secretReference` may contain only an opaque reference to an external secret manager.
 
 ## Payment invariants
 

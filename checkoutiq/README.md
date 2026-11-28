@@ -11,7 +11,7 @@ CheckoutIQ contains two deliberately separate product areas:
 
 The current checkout (`/`), failure simulator (`/simulator`), and payment-health dashboard (`/dashboard`) form the **Demo Lab**. Their SQLite orders, payment attempts, simulated charges, events, charts, and metrics are all tagged `SIMULATED` at the domain and API boundaries.
 
-`/live` is a separate **Live Operations** destination with a `LIVE` data-source identity and an explicit `NOT_CONNECTED` state. It intentionally displays no transactions or metrics. The future live product must use separate storage and `/api/live` services; it must never query the Demo Lab SQLite tables or reuse simulated dashboard analytics without a `LIVE` source filter.
+`/live` is a separate **Live Operations** destination with a `LIVE` data-source identity and an explicit `NOT_CONNECTED` state. It intentionally displays no transactions or metrics. Live Operations has its own PostgreSQL Prisma schema, generated client, server-only repository, service boundary, and `/api/live` routes. It never queries the Demo Lab SQLite tables or calls the simulated processor.
 
 ## Current milestone
 
@@ -33,6 +33,7 @@ The initial working application includes:
 - A deterministic 36-transaction demonstration dataset covering processor latency, issuer declines, integration errors, timeouts, and safely handled duplicates.
 - An explicit `SIMULATED | LIVE` data-source boundary with source-filtered analytics.
 - A separate `/live` route that explains the future read-only product and shows an honest disconnected state without fake metrics.
+- A PostgreSQL-backed live domain foundation with organization-scoped records, source enforcement, repository isolation, and provider-not-connected API responses.
 
 The checkout, failure simulator, and demo dashboard use the same server-owned state machine and SQLite event history. Live provider connectivity, authentication, and live persistence are future milestones and are not implemented.
 
@@ -40,7 +41,53 @@ The checkout, failure simulator, and demo dashboard use the same server-owned st
 
 The Demo Lab UI calls route handlers under `/api`. Route handlers delegate to a payment domain service, which is the only layer allowed to change simulated payment state. The service creates a durable `PROCESSING` attempt before invoking a deterministic processor. SQLite uniqueness protects both idempotency keys and the one-charge-per-order ledger. An order-scoped server queue plus compare-and-swap database updates serialize local concurrent requests, while immutable event records make every decision inspectable.
 
-`src/lib/data-source.ts` owns the shared source discriminator. Demo APIs return `dataSource: "SIMULATED"`; demo dashboard transactions carry the same marker; and analytics filter by source before calculating metrics. `src/lib/live/boundary.ts` defines the disconnected live-product contract without implementing a provider integration.
+`src/lib/data-source.ts` owns the shared source discriminator. Demo APIs return `dataSource: "SIMULATED"`; demo dashboard transactions carry the same marker; and analytics filter by source before calculating metrics.
+
+Live Operations uses a separate data-access layer:
+
+- `src/lib/live/types.ts`: safe domain and DTO types for organizations, users, memberships, provider connections, transactions, events, reconciliation jobs, alerts, and audit events.
+- `src/lib/live/service.ts`: organization and `LIVE` source enforcement before records can reach an API response.
+- `src/lib/live/repository.ts`: persistence interface plus a disconnected fallback.
+- `src/lib/live/persistence/prisma-live-repository.ts`: PostgreSQL implementation with organization-scoped queries.
+- `src/lib/live/db.ts`: server-only access to the separate generated live Prisma client.
+- `src/app/api/live/status` and `src/app/api/live/transactions`: live-only route handlers. They never import the simulator.
+
+The demo client is generated from `prisma/schema.prisma`; the live client is generated from `prisma/live/schema.prisma`. Live migrations are stored under `prisma/live/migrations`.
+
+## Live PostgreSQL setup
+
+The application continues to show the disconnected `/live` page when PostgreSQL is absent or `LIVE_DATABASE_URL` is unset.
+
+For a local live database:
+
+```bash
+# Start the isolated PostgreSQL 16 container on port 5433.
+npm run live:db:up
+
+# Add this local-only URL to .env.
+LIVE_DATABASE_URL="postgresql://checkoutiq:checkoutiq_local_only@127.0.0.1:5433/checkoutiq_live?schema=public"
+
+# Generate the separate client and apply committed live migrations.
+npm run db:live:generate
+npm run db:live:migrate
+
+# Run the PostgreSQL constraint and tenant-isolation tests.
+npm run test:live-db
+
+# Stop the local container. The named volume is retained.
+npm run live:db:down
+```
+
+Useful checks:
+
+```bash
+npm run db:live:validate
+npm run db:live:studio
+```
+
+`.env.example` contains placeholders only. The Docker Compose defaults are local-development credentials, not production secrets. Production must supply `LIVE_DATABASE_URL` through a secret manager.
+
+The current live APIs require an `x-checkoutiq-organization-id` header. This is only a development tenant context, not authentication. Do not expose these routes publicly until the authentication milestone binds the organization ID to a verified server-side session.
 
 ## Run locally
 
