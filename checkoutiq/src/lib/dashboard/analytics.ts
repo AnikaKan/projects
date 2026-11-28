@@ -28,12 +28,12 @@ export type DashboardTransaction = {
 };
 
 const categoryColors: Record<string, string> = {
-  ISSUER_DECLINE: "#b95f54",
-  PROCESSOR: "#c78a38",
-  NETWORK: "#657fb4",
-  INTEGRATION: "#836ca8",
-  IDEMPOTENCY: "#3d7b5a",
-  OTHER: "#8a928d",
+  ISSUER_DECLINE: "#ef6b32",
+  PROCESSOR: "#6f38d4",
+  NETWORK: "#176b4a",
+  INTEGRATION: "#9b69e5",
+  IDEMPOTENCY: "#42a477",
+  OTHER: "#f1a06f",
 };
 
 const round = (value: number, places = 1) => {

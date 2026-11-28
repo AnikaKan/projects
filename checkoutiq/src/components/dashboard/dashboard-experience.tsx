@@ -130,14 +130,14 @@ export function DashboardExperience() {
               <div className="simple-chart-wrap">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={analytics.reliabilityTrend} margin={{ top: 18, right: 14, left: -8, bottom: 0 }}>
-                    <defs><linearGradient id="volumeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a7c5b2" stopOpacity={0.55}/><stop offset="100%" stopColor="#a7c5b2" stopOpacity={0.05}/></linearGradient></defs>
-                    <CartesianGrid stroke="#e8ebe8" vertical={false}/>
-                    <XAxis dataKey="label" tick={{ fill: "#637069", fontSize: 12 }} axisLine={false} tickLine={false}/>
-                    <YAxis yAxisId="rate" domain={[0, 100]} tick={{ fill: "#637069", fontSize: 12 }} axisLine={false} tickLine={false}/>
+                    <defs><linearGradient id="volumeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ef6b32" stopOpacity={0.42}/><stop offset="100%" stopColor="#ef6b32" stopOpacity={0.04}/></linearGradient></defs>
+                    <CartesianGrid stroke="#e2d3f1" vertical={false}/>
+                    <XAxis dataKey="label" tick={{ fill: "#665575", fontSize: 12 }} axisLine={false} tickLine={false}/>
+                    <YAxis yAxisId="rate" domain={[0, 100]} tick={{ fill: "#665575", fontSize: 12 }} axisLine={false} tickLine={false}/>
                     <YAxis yAxisId="volume" orientation="right" allowDecimals={false} hide/>
-                    <Tooltip contentStyle={{ border: "1px solid #d8e0da", borderRadius: 12, fontSize: 14 }}/>
-                    <Area yAxisId="volume" dataKey="volume" type="monotone" fill="url(#volumeFill)" stroke="#9db9a7" strokeWidth={2}/>
-                    <Line yAxisId="rate" dataKey="successRate" type="monotone" stroke="#17623f" strokeWidth={4} dot={{ fill: "#fff", stroke: "#17623f", r: 4 }} unit="%"/>
+                    <Tooltip contentStyle={{ border: "1px solid #321a49", borderRadius: 0, fontSize: 14, background: "#fff9f3" }}/>
+                    <Area yAxisId="volume" dataKey="volume" type="monotone" fill="url(#volumeFill)" stroke="#ef6b32" strokeWidth={2}/>
+                    <Line yAxisId="rate" dataKey="successRate" type="monotone" stroke="#176b4a" strokeWidth={4} dot={{ fill: "#fff9f3", stroke: "#176b4a", r: 4 }} unit="%"/>
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
@@ -148,7 +148,7 @@ export function DashboardExperience() {
               {analytics.errorCategories.length ? (
                 <>
                   <div className="simple-donut-wrap">
-                    <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={analytics.errorCategories} dataKey="count" nameKey="category" innerRadius={62} outerRadius={90} paddingAngle={3}>{analytics.errorCategories.map((item) => <Cell key={item.category} fill={item.color}/>)}</Pie><Tooltip contentStyle={{ border: "1px solid #d8e0da", borderRadius: 12, fontSize: 14 }}/></PieChart></ResponsiveContainer>
+                    <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={analytics.errorCategories} dataKey="count" nameKey="category" innerRadius={62} outerRadius={90} paddingAngle={3}>{analytics.errorCategories.map((item) => <Cell key={item.category} fill={item.color}/>)}</Pie><Tooltip contentStyle={{ border: "1px solid #321a49", borderRadius: 0, fontSize: 14, background: "#fff9f3" }}/></PieChart></ResponsiveContainer>
                     <div><strong>{analytics.errorCategories.reduce((sum, item) => sum + item.count, 0)}</strong><span>problems</span></div>
                   </div>
                   <div className="simple-error-list">{analytics.errorCategories.map((item) => <button key={item.category} onClick={() => setErrorFilter(item.category)}><i style={{ background: item.color }}/><span>{item.category.replaceAll("_", " ")}</span><strong>{item.count}</strong></button>)}</div>
