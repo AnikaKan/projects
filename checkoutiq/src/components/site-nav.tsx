@@ -4,9 +4,9 @@ import { ActivityIcon, ShieldIcon } from "./icons";
 type Page = "checkout" | "simulator" | "dashboard";
 
 const pages: Array<{ id: Page; href: string; label: string }> = [
-  { id: "checkout", href: "/", label: "1. Pay" },
-  { id: "simulator", href: "/simulator", label: "2. Try a problem" },
-  { id: "dashboard", href: "/dashboard", label: "3. See results" },
+  { id: "checkout", href: "/", label: "Checkout" },
+  { id: "simulator", href: "/simulator", label: "Test a problem" },
+  { id: "dashboard", href: "/dashboard", label: "Payment health" },
 ];
 
 export function SiteNav({ active }: { active: Page }) {
@@ -14,7 +14,7 @@ export function SiteNav({ active }: { active: Page }) {
     <header className="simple-header">
       <Link className="simple-brand" href="/">
         <span className="simple-brand-mark"><ActivityIcon /></span>
-        <span>CheckoutIQ<small>Payment safety demo</small></span>
+        <span>CheckoutIQ<small>Payment safety, made visible</small></span>
       </Link>
       <nav className="simple-nav" aria-label="Main navigation">
         {pages.map((page) => (
@@ -23,7 +23,7 @@ export function SiteNav({ active }: { active: Page }) {
           </Link>
         ))}
       </nav>
-      <span className="simple-simulation"><ShieldIcon /> Simulation only</span>
+      <span className="simple-simulation"><ShieldIcon /> Simulated / no real money</span>
     </header>
   );
 }

@@ -105,9 +105,9 @@ export function DashboardExperience() {
       <SiteNav active="dashboard" />
 
       <section className="ops-simple-hero">
-        <span className="page-step">Step 3 of 3</span>
-        <h1>See how payments are doing.</h1>
-        <p>Green means payments worked. Yellow or red means someone should take a closer look.</p>
+        <span className="page-step">Merchant payment health</span>
+        <h1>A clear view of<br />every payment.</h1>
+        <p>Green means paid. Yellow or red means someone should take a closer look.</p>
         <button onClick={() => void load(true)} disabled={seeding}><RefreshIcon />{seeding ? "Resetting…" : "Reset demo data"}</button>
       </section>
 

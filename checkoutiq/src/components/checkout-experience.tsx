@@ -139,9 +139,9 @@ export function CheckoutExperience() {
       <SiteNav active="checkout" />
 
       <section className="simple-hero" id="top">
-        <span className="page-step">Step 1 of 3</span>
-        <h1>Try a safe checkout.</h1>
-        <p>Press Pay to see how CheckoutIQ completes one simulated payment without charging twice.</p>
+        <span className="page-step">Customer checkout</span>
+        <h1>One order.<br />One charge.</h1>
+        <p>Try a payment. CheckoutIQ makes sure the same order is never charged twice.</p>
       </section>
 
       <div className="checkout-layout">
@@ -203,13 +203,13 @@ export function CheckoutExperience() {
 
         <aside className="learn-card">
           <span className="plain-label">What this site does</span>
-          <h2>It teaches payment safety.</h2>
+          <h2>See payment safety in action.</h2>
           <ol>
             <li><span>1</span><div><strong>Pay</strong><p>Try a normal checkout here.</p></div></li>
             <li><span>2</span><div><strong>Try a problem</strong><p>See what happens when a payment fails.</p></div></li>
             <li><span>3</span><div><strong>See results</strong><p>Check payment health on the dashboard.</p></div></li>
           </ol>
-          <Link className="next-page-link" href="/simulator">Next: Try a payment problem</Link>
+          <Link className="next-page-link" href="/simulator">Test a payment problem</Link>
         </aside>
       </div>
 

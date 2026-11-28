@@ -59,8 +59,8 @@ const scenarios: ScenarioDefinition[] = [
   },
   {
     value: "MERCHANT_VALIDATION_FAILURE",
-    title: "Store setup problem",
-    description: "The store setup fails before the payment reaches the bank.",
+    title: "Checkout connection problem",
+    description: "The checkout cannot connect to the payment service. No charge is attempted.",
     customer: "Payment is unavailable. No charge was attempted.",
     classification: "Store setup",
     code: "MERCHANT_VALIDATION_FAILED",
@@ -89,8 +89,8 @@ const scenarios: ScenarioDefinition[] = [
   },
   {
     value: "DUPLICATE_REQUEST",
-    title: "Pay button sent twice",
-    description: "The same payment request arrives twice.",
+    title: "Same payment sent twice",
+    description: "A double-click or network retry sends the same order again.",
     customer: "Payment confirmed once. The second request is safely ignored.",
     classification: "Duplicate request",
     code: "DUPLICATE_REUSED",
@@ -99,8 +99,8 @@ const scenarios: ScenarioDefinition[] = [
   },
   {
     value: "CONCURRENT_DUPLICATE_REQUESTS",
-    title: "Many Pay requests at once",
-    description: "Three matching requests arrive at the same time.",
+    title: "Several Pay requests arrive together",
+    description: "Three matching requests reach the server before the first one finishes.",
     customer: "Payment confirmed once, even with many requests.",
     classification: "Requests arrived together",
     code: "DUPLICATE_REUSED",
@@ -232,9 +232,9 @@ export function FailureSimulator() {
       <SiteNav active="simulator" />
 
       <section className="sim-simple-hero">
-        <span className="page-step">Step 2 of 3</span>
-        <h1>Try a payment problem.</h1>
-        <p>Pick one problem. We will show what the customer, store, and payment system see.</p>
+        <span className="page-step">Payment failure lab</span>
+        <h1>Things go wrong.<br />Payments shouldn’t.</h1>
+        <p>Pick a problem. See what the customer, store, and payment system each know.</p>
       </section>
 
       <div className="sim-simple-layout">
